@@ -1,0 +1,44 @@
+name: Client-side performance tests
+
+# SIKKA has no backend: these measure browser/JavaScript performance, not server load.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['*.js', '*.html', '*.css', 'loadtest/**', '.github/workflows/performance.yml']
+  push:
+    branches: ['**']
+    paths: ['*.js', '*.html', '*.css', 'loadtest/**', '.github/workflows/performance.yml']
+
+jobs:
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: loadtest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: loadtest/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Data-scaling test (1k / 10k / 100k records)
+        run: npm run scaling
+      - name: Browser test (ramped concurrent users + DOM scaling)
+        run: npm run browser
+        env:
+          LEVELS: '1,5,10'
+          LEVEL_SECONDS: '15'
+      - name: Build report
+        if: always()
+        run: |
+          npm run report
+          cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sikka-performance-report
+          path: loadtest/results/

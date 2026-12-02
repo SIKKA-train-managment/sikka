@@ -1,0 +1,12 @@
+{
+  "name": "sikka-loadtest",
+  "private": true,
+  "description": "Client-side performance tests for SIKKA (no backend exists)",
+  "scripts": {
+    "scaling": "node scaling/scaling-test.js",
+    "browser": "node browser/browser-test.js",
+    "report": "node report.js",
+    "all": "npm run scaling && npm run browser && npm run report"
+  },
+  "devDependencies": { "playwright": "1.49.1" }
+}
