@@ -65,7 +65,7 @@ if (br && br.status === 'running') L.push('### Incomplete run', '', 'The browser
 
 L.push(`**Results below were produced in: ${label}, profile \`${profile}\`.** Numbers from a local machine and from a CI runner are not comparable with each other; compare like with like.`, '');
 if (profile === 'ci') {
-  L.push((isCI ? '' : '(CI profile settings, run on a local machine.) ') + 'CI profile differences from the full local run: no 20-user ramp level (levels 1, 5, 10), 15 s per level, 3 repetitions per DOM operation, and shorter timeouts. The 1,000 and 10,000-record browser tests are the same full operation set as local. **At 100,000 records the CI profile uses a reduced operation set with 1 repetition (single samples, not medians); skipped operations are listed in section 4.** The full run is reproduced locally with `npm run all` (profile `local`).', '');
+  L.push((isCI ? '' : '(CI profile settings, run on a local machine.) ') + 'CI profile differences from the full local run: no 20-user ramp level (levels 1, 5, 10), 15 s per level, 3 repetitions per DOM operation, and shorter timeouts. The 1,000 and 10,000-record browser tests are the same full operation set as local. **At 100,000 records the CI profile loads the full 100k dataset but runs a reduced set of 6 of 9 operations with 1 repetition (single samples, not medians); the 3 Reservations-page operations are skipped and listed with reasons in section 4.** The full run is reproduced locally with `npm run all` (profile `local`).', '');
 } else {
   L.push('This is the full local profile (all operations at 1k, 10k and 100k records). CI runs a reduced profile (see `loadtest/README.md`).', '');
 }
@@ -114,7 +114,6 @@ if (br && (br.dom.length || br.config.SIZES.length)) {
   L.push(table(['Operation', ...head], ops.map(o => [o, ...sizes.map(n => cell(br.dom.find(x => x.records === n), o))])), '');
   L.push(table(['Records', 'Status', 'DOM nodes on Reservations page', 'JS heap MB', 'Error'], sizes.map(n => { const d = br.dom.find(x => x.records === n); return d ? [n.toLocaleString(), String(d.status).toUpperCase(), d.dom_nodes_reservations_page ?? 'n/a', d.js_heap_mb ?? 'n/a', d.error || 'none'] : [n.toLocaleString(), 'NOT RUN', 'n/a', 'n/a', 'run ended before this size']; })), '');
   const skipped = br.dom.flatMap(d => Object.entries(d.operations).filter(([, o]) => o.status === 'skipped').map(([name, o]) => `- **${d.records.toLocaleString()} records, "${name}"**: ${o.reason}`));
-  if (br.dom.some(d => d.reduced_operation_set)) L.push('**Not comparable with the local profile at 100,000 records:** in the reduced CI set the Reservations page is rendered once and reused, so `search reservations (miss)` runs directly on the freshly rendered 100k-row table and its time includes discarding that table (locally the page is re-opened first, so the miss search only replaces a small result). Compare 100k values only between runs of the same profile.', '');
   if (skipped.length) L.push('### Skipped operations (documented, not measured in this profile)', '', ...skipped, '', 'These are measured in the local profile (`npm run all`).', '');
 }
 

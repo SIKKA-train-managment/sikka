@@ -17,7 +17,7 @@ npm run all                         # scaling -> browser -> report
 |---|---|---|
 | Ramp levels | 1, 5, 10, 20 users x 20 s | 1, 5, 10 users x 15 s |
 | DOM repetitions | 5 (3 at 100k) | 3 (**1 at 100k, a single sample**) |
-| 100k-record operations | all 9 operations | reduced set: 8 of 9. **Skipped: `search reservations (hit)`** (recorded as `skipped` with the reason, never silently dropped); the 100k table is rendered once and reused instead of re-rendered before each operation, so CI's 100k `search reservations (miss)` includes discarding the 100k-row table and is **not comparable** with the local value |
+| 100k-record operations | all 9 operations | reduced set: 6 of 9, 1 repetition each (single samples). **Skipped (recorded as `skipped` with a reason, never silently dropped): `nav reservations (render all rows)`, `search reservations (hit)`, `search reservations (miss)`.** The 100k dataset is still loaded and passengers render/search, booking dropdown, book ticket, reports and dashboard run on it. Rendering the 100k-row Reservations table (~1.18M DOM nodes) took 15 s on the GitHub runner in one run and exceeded the 90 s limit in the next, so it is not reliably measurable in CI; it is measured locally (about 8 s on an M5 Mac) and as JavaScript-only cost in the data-scaling test |
 | 1k / 10k operations | all 9 | all 9 (identical to local) |
 | Per-operation timeout | 240 s | 90 s |
 | Overall timeout (partial results saved) | 25 min | 9 min |

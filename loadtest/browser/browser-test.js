@@ -194,14 +194,19 @@ async function runLevel(browser, url, users, seconds) {
 // ---------- Part B: DOM scaling (own browser per size so a wedged renderer cannot affect the next size) ----------
 // Operation list. In the CI profile the 100,000-record run uses a REDUCED, documented operation set:
 //   skipCi100k: operation is SKIPPED (recorded as status "skipped" with the reason), never silently dropped.
+//   Reservations-page operations are skipped because rendering the 100k-row table (~1.18M DOM nodes) is not
+//   reliably measurable on the GitHub runner (15 s once, >90 s the next time). The 100k dataset itself is still
+//   loaded and 6 of 9 operations run on it: passengers render/search, booking dropdown, book ticket, reports, dashboard.
 //   needs/force: setup page. Locally (and for 1k/10k in CI) the page is re-opened before each search/booking
 //   op, exactly like the original full test; for CI at 100k the page is reused so the 100k-row table is
 //   rendered once instead of once per operation (each full render took ~15 s on the GitHub runner).
 const DOM_OPS = [
-  { name: 'nav reservations (render all rows)', body: A.nav, arg: 'reservations', page: 'reservations' },
+  { name: 'nav reservations (render all rows)', body: A.nav, arg: 'reservations', page: 'reservations',
+    skipCi100k: 'renders about 1.18 million DOM nodes. On the GitHub runner it took 15 s in one run and exceeded the 90 s operation limit in the next (Actions run 46915737965), so it cannot be measured reliably in CI. Measured in the local profile (about 8 s on an M5 Mac) and, as JavaScript-only cost, in the data-scaling test.' },
   { name: 'search reservations (hit)', body: A.searchRes, arg: { term: 'fatima', hit: true }, needs: 'reservations',
-    skipCi100k: 'many-hit search replaces the 100k-row table; its setup re-rendered the full table (15 s on the runner) and timed out the first CI run. Measured in the local profile only.' },
-  { name: 'search reservations (miss)', body: A.searchRes, arg: { term: 'MAKKAH TO MADINAH', hit: false }, needs: 'reservations' },
+    skipCi100k: 'needs the 100k-row Reservations page open (see "nav reservations (render all rows)"). Measured in the local profile only.' },
+  { name: 'search reservations (miss)', body: A.searchRes, arg: { term: 'MAKKAH TO MADINAH', hit: false }, needs: 'reservations',
+    skipCi100k: 'needs the 100k-row Reservations page open (see "nav reservations (render all rows)"). Measured in the local profile only.' },
   { name: 'nav passengers (render all rows)', body: A.nav, arg: 'passengers', page: 'passengers' },
   { name: 'search passengers (hit)', body: A.searchPass, arg: { term: 'ahmad', hit: true }, needs: 'passengers' },
   { name: 'nav booking (passenger dropdown)', body: A.nav, arg: 'booking', page: 'booking' },
