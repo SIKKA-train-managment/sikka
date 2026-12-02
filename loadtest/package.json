@@ -6,7 +6,10 @@
     "scaling": "node scaling/scaling-test.js",
     "browser": "node browser/browser-test.js",
     "report": "node report.js",
-    "all": "npm run scaling && npm run browser && npm run report"
+    "all": "npm run scaling && npm run browser && npm run report",
+    "all:ci-profile": "LOADTEST_PROFILE=ci npm run scaling && LOADTEST_PROFILE=ci npm run browser; npm run report"
   },
-  "devDependencies": { "playwright": "1.49.1" }
+  "devDependencies": {
+    "playwright": "1.49.1"
+  }
 }

@@ -1,6 +1,7 @@
 name: Client-side performance tests
 
 # SIKKA has no backend: these measure browser/JavaScript performance, not server load.
+# CI runs a reduced profile (see loadtest/README.md); the full 1k/10k/100k run is reproduced locally.
 on:
   workflow_dispatch:
   pull_request:
@@ -12,9 +13,10 @@ on:
 jobs:
   performance:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20            # hard stop for the whole job (was 30 and hung)
     defaults:
       run:
+        shell: bash                # bash -eo pipefail: a failing test is not hidden by `| tee`
         working-directory: loadtest
     steps:
       - uses: actions/checkout@v4
@@ -25,14 +27,15 @@ jobs:
           cache-dependency-path: loadtest/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: mkdir -p results
       - name: Data-scaling test (1k / 10k / 100k records)
-        run: npm run scaling
-      - name: Browser test (ramped concurrent users + DOM scaling)
-        run: npm run browser
-        env:
-          LEVELS: '1,5,10'
-          LEVEL_SECONDS: '15'
-      - name: Build report
+        timeout-minutes: 5
+        run: npm run scaling 2>&1 | tee results/scaling-run.log
+      - name: Browser test (ramped concurrent users + DOM scaling, CI profile)
+        if: always()               # run even if the scaling test failed, so both results exist
+        timeout-minutes: 12        # the test has its own 9 min watchdog that writes partial results first
+        run: npm run browser 2>&1 | tee results/browser-run.log
+      - name: Build report (always)
         if: always()
         run: |
           npm run report
@@ -42,3 +45,4 @@ jobs:
         with:
           name: sikka-performance-report
           path: loadtest/results/
+          if-no-files-found: warn

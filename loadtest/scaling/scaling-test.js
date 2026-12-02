@@ -14,6 +14,10 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
 const SIZES = opt('sizes', '1000,10000,100000').split(',').map(Number);
 const SEED = Number(opt('seed', 7));
+const IS_CI = !!process.env.GITHUB_ACTIONS;
+const PROFILE = process.env.LOADTEST_PROFILE || (IS_CI ? 'ci' : 'local');
+const T0 = Date.now();
+const log = msg => console.log(`[+${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s] ${msg}`);
 const root = path.join(__dirname, '..', '..');
 const scripts = ['data.js', 'app.js'].map(f => new vm.Script(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f }));
 
@@ -60,7 +64,8 @@ for (const n of SIZES) {
   // reps scale down for the heavy functions so the whole run stays within CI limits
   const heavy = n >= 100000 ? 7 : n >= 10000 ? 15 : 30;
   const light = 30;
-  const f = {};
+  log(`size ${n}: START (dataset built in ${buildMs.toFixed(0)} ms)`);
+  const f = new Proxy({}, { set(t, k, v) { t[k] = v; log(`  ${n} | ${k}: median ${v.median_ms} ms`); return true; } });
 
   // --- reads / renders ---
   const search = (fn, boxId, bodyId, term) => bench(heavy, 2, () => { el(boxId).value = term; ctx.resFilter = 'All'; ctx[fn](); return el(bodyId).innerHTML.length; });
@@ -88,7 +93,7 @@ for (const n of SIZES) {
   const checks = { passengers_before: before.passengers, cancelled_before: before.cancelled, reservations_after: ctx.DB.reservations.length, passengers_after: ctx.DB.passengers.length,
     cancelled_total: ctx.DB.reservations.filter(r => r.status === 'Cancelled').length };
   results.push({ records: n, passengers: before.passengers, dataset_build_ms: +buildMs.toFixed(1), heap_mb: heapMB, functions: f, state_checks: checks });
-  console.log(`size ${n}: done (heap ${heapMB} MB)`);
+  log(`size ${n}: done (heap ${heapMB} MB)`);
 }
 
 // growth factor of median time between consecutive sizes (10x data => ~10x time means linear)
@@ -100,9 +105,12 @@ for (const name of Object.keys(results[0].functions)) {
   });
 }
 
+// pass/fail gate: the write operations must really have changed state (guards against timing no-ops)
+const bad = results.filter(r => !(r.state_checks.reservations_after > r.records && r.state_checks.passengers_after > r.state_checks.passengers_before && r.state_checks.cancelled_total > r.state_checks.cancelled_before));
 const out = {
-  kind: 'client-side data scaling (Node vm, real data.js + app.js, DOM stubbed)', started: new Date().toISOString(),
-  node: process.version, platform: `${process.platform}/${process.arch}`, cpu: require('os').cpus()[0].model, seed: SEED, sizes: SIZES, results, growth,
+  kind: 'client-side data scaling (Node vm, real data.js + app.js, DOM stubbed)', profile: PROFILE, runner: IS_CI ? 'GitHub Actions' : 'local machine',
+  status: bad.length ? 'failed' : 'passed', problems: bad.map(r => `size ${r.records}: writes did not take effect`), started: new Date().toISOString(),
+  node: process.version, platform: `${process.platform}/${process.arch}`, os: `${require('os').type()} ${require('os').release()}`, cpu: require('os').cpus()[0].model, cpus: require('os').cpus().length, memory_gb: +(require('os').totalmem() / 2 ** 30).toFixed(1), seed: SEED, sizes: SIZES, results, growth,
 };
 fs.mkdirSync(path.join(__dirname, '..', 'results'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, '..', 'results', 'scaling.json'), JSON.stringify(out, null, 2));
@@ -111,7 +119,5 @@ for (const r of results) {
   for (const [name, s] of Object.entries(r.functions)) console.log(`${name.padEnd(48)} median ${String(s.median_ms).padStart(10)} ms   p95 ${String(s.p95_ms).padStart(10)}   max ${String(s.max_ms).padStart(10)}`);
 }
 
-// pass/fail gate: the write operations must really have changed state (guards against timing no-ops)
-const bad = results.filter(r => !(r.state_checks.reservations_after > r.records && r.state_checks.passengers_after > r.state_checks.passengers_before && r.state_checks.cancelled_total > r.state_checks.cancelled_before));
 if (bad.length) { console.error('FAILED: writes did not take effect for sizes ' + bad.map(r => r.records).join(', ')); process.exit(1); }
-console.log('\nscaling test PASSED (all functions ran; writes verified)');
+log('scaling test PASSED (all functions ran; writes verified)');

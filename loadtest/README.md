@@ -12,5 +12,15 @@ npm ci
 npx playwright install chromium     # or set BROWSER_CHANNEL=chrome to use installed Chrome
 npm run all                         # scaling -> browser -> report
 ```
-Env for the browser test: `LEVELS` (default `1,5,10,20`), `LEVEL_SECONDS` (20), `THINK_MS` (150), `SIZES`, `DOM_REPS`.
+## Profiles: local vs CI
+| | `local` (default on your machine) | `ci` (default on GitHub Actions) |
+|---|---|---|
+| Ramp levels | 1, 5, 10, 20 users x 20 s | 1, 5, 10 users x 15 s |
+| DOM repetitions | 5 (3 at 100k) | 3 (**1 at 100k, a single sample**) |
+| Per-operation timeout | 240 s | 90 s |
+| Overall timeout (partial results saved) | 25 min | 9 min |
+
+The 1k / 10k / 100k tests always run in both profiles. `npm run all` reproduces the full local results; `npm run all:ci-profile` runs the CI settings on your machine. The report states which environment and profile produced it. A timeout is recorded in `results/browser.json` (`status: "timeout"`, `timeouts[]`), shown in the report, and fails the run. Progress lines (`[+12.3s] ...`) show where a run is.
+
+Env for the browser test (override the profile defaults): `LEVELS`, `LEVEL_SECONDS`, `THINK_MS`, `SIZES`, `DOM_REPS`, `DOM_REPS_100K`, `OP_TIMEOUT_S`, `OVERALL_TIMEOUT_S`, `LOADTEST_PROFILE`.
 Results are written to `results/` (gitignored); CI uploads them as the `sikka-performance-report` artifact.
